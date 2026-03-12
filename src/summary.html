@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kalman Filter Tracking - Summary</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(-45deg, #0a0a1a, #1a1a3a, #0a1a2a, #1a0a2a);
+            background-size: 400% 400%;
+            animation: gradientBG 8s ease infinite;
+            color: #e0e0e0;
+            padding: 1.5rem;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        @keyframes fadeSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .container {
+            max-width: 400px;
+            width: 100%;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: clamp(1.5rem, 5vw, 2rem);
+            font-weight: 300;
+            letter-spacing: 0.08em;
+            color: #45b7d1;
+            margin-bottom: 1.5rem;
+        }
+
+        .diagram {
+            opacity: 0;
+            animation: fadeSlideIn 0.4s ease forwards;
+            animation-delay: 1.0s;
+            margin-bottom: 1rem;
+        }
+
+        .diagram svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .description {
+            opacity: 0;
+            animation: fadeSlideIn 0.4s ease forwards;
+            animation-delay: 1.0s;
+            font-size: 1.1rem;
+            color: #b0b0c0;
+            margin-bottom: 2rem;
+            line-height: 1.6;
+        }
+
+        .prompt-section {
+            opacity: 0;
+            animation: fadeSlideIn 0.4s ease forwards;
+            animation-delay: 2.0s;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 1.2rem;
+            border: 1px solid rgba(69, 183, 209, 0.3);
+        }
+
+        .prompt-section h2 {
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #45b7d1;
+            margin-bottom: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .prompt-section ul {
+            list-style: none;
+            text-align: left;
+        }
+
+        .prompt-section li {
+            opacity: 0;
+            animation: fadeSlideIn 0.4s ease forwards;
+            padding: 0.6rem 0;
+            padding-left: 1.5rem;
+            position: relative;
+            font-size: 0.95rem;
+            color: #c0c0d0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .prompt-section li:last-child {
+            border-bottom: none;
+        }
+
+        .prompt-section li::before {
+            content: '▸';
+            position: absolute;
+            left: 0;
+            color: #45b7d1;
+        }
+
+        .prompt-section li:nth-child(1) {
+            animation-delay: 3.0s;
+        }
+
+        .prompt-section li:nth-child(2) {
+            animation-delay: 4.0s;
+        }
+
+        .prompt-section li:nth-child(3) {
+            animation-delay: 5.0s;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Kalman Filter Tracking</h1>
+
+        <div class="diagram">
+            <svg viewBox="0 0 300 120" xmlns="http://www.w3.org/2000/svg">
+                <!-- Noisy measurements (red dots) -->
+                <circle cx="30" cy="80" r="4" fill="#ff6b6b" opacity="0.6"/>
+                <circle cx="50" cy="65" r="4" fill="#ff6b6b" opacity="0.6"/>
+                <circle cx="75" cy="70" r="4" fill="#ff6b6b" opacity="0.6"/>
+                <circle cx="100" cy="55" r="4" fill="#ff6b6b" opacity="0.6"/>
+                <circle cx="130" cy="60" r="4" fill="#ff6b6b" opacity="0.6"/>
+                <circle cx="155" cy="45" r="4" fill="#ff6b6b" opacity="0.6"/>
+                <circle cx="185" cy="50" r="4" fill="#ff6b6b" opacity="0.6"/>
+                <circle cx="210" cy="35" r="4" fill="#ff6b6b" opacity="0.6"/>
+                <circle cx="240" cy="40" r="4" fill="#ff6b6b" opacity="0.6"/>
+                <circle cx="270" cy="30" r="4" fill="#ff6b6b" opacity="0.6"/>
+
+                <!-- True path (dashed) -->
+                <path d="M 30 75 Q 150 50 270 25" stroke="#4ecdc4" stroke-width="2" stroke-dasharray="5,5" fill="none" opacity="0.5"/>
+
+                <!-- Kalman estimate (smooth curve) -->
+                <path d="M 30 78 C 80 70, 120 58, 155 50 S 220 38, 270 28" stroke="#45b7d1" stroke-width="3" fill="none"/>
+
+                <!-- Covariance ellipse -->
+                <ellipse cx="155" cy="50" rx="25" ry="12" fill="rgba(69, 183, 209, 0.2)" stroke="#45b7d1" stroke-width="1" opacity="0.8"/>
+
+                <!-- Legend -->
+                <circle cx="30" cy="105" r="4" fill="#ff6b6b"/>
+                <text x="40" y="108" fill="#888" font-size="10">観測値</text>
+
+                <line x1="90" y1="105" x2="120" y2="105" stroke="#45b7d1" stroke-width="3"/>
+                <text x="130" y="108" fill="#888" font-size="10">推定値</text>
+
+                <ellipse cx="210" cy="105" rx="15" ry="7" fill="rgba(69, 183, 209, 0.3)" stroke="#45b7d1" stroke-width="1"/>
+                <text x="230" y="108" fill="#888" font-size="10">不確かさ</text>
+            </svg>
+        </div>
+
+        <p class="description">
+            ノイズを含む観測からカルマンフィルタで真の位置を推定する様子を観察
+        </p>
+
+        <div class="prompt-section">
+            <h2>プロンプト(要約)</h2>
+            <ul>
+                <li>マウス位置に観測ノイズを加えカルマンフィルタで追跡</li>
+                <li>共分散楕円で不確かさの範囲を可視化</li>
+                <li>プロセスノイズ・観測ノイズをスライダーで調整可能</li>
+            </ul>
+        </div>
+    </div>
+</body>
+</html>
